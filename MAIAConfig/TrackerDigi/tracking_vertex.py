@@ -1,6 +1,7 @@
 from GaudiKernel.Constants import INFO, WARNING
 from Configurables import DDPlanarDigi
 from Common.overlay_utils import overlay_input
+from Common.tracker_collections import hit_collection, hit_relation_collection
 from TrackerDigi.timing_presets import TIMING_PRESETS
 
 def VXDBarrel_cfg(args):
@@ -23,8 +24,8 @@ def VXDBarrel_cfg(args):
         TimeWindowMax = [TIMING_PRESETS[args.timing]["digitiser"]["vertex"][1]],
         UseTimeWindow = True,
         SimTrackHitCollectionName = inputHitCollections,
-        SimTrkHitRelCollection = ["VXDBarrelHitsRelations"],
-        TrackerHitCollectionName = ["VXDBarrelHits"],
+        SimTrkHitRelCollection = [hit_relation_collection("VXDBarrel")],
+        TrackerHitCollectionName = [hit_collection("VXDBarrel")],
         ForceHitsOntoSurface = True,
         OutputLevel = INFO
     )
@@ -49,8 +50,8 @@ def VXDEndcap_cfg(args):
         TimeWindowMax = [TIMING_PRESETS[args.timing]["digitiser"]["vertex"][1]],
         UseTimeWindow = True,
         SimTrackHitCollectionName = inputHitCollections,
-        SimTrkHitRelCollection = ["VXDEndcapHitsRelations"],
-        TrackerHitCollectionName = ["VXDEndcapHits"],
+        SimTrkHitRelCollection = [hit_relation_collection("VXDEndcap")],
+        TrackerHitCollectionName = [hit_collection("VXDEndcap")],
         ForceHitsOntoSurface = True,
         OutputLevel = INFO
     )

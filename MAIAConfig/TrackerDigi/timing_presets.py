@@ -6,7 +6,7 @@
 # config files when the job starts.
 #
 # The windows [ns] are applied twice, and both must be set together:
-#   overlay    OverlayTimingRandomMix keeps a signal or BIB SimTrackerHit only
+#   overlay    OverlayTiming keeps a signal or BIB SimTrackerHit only
 #              if its time-of-flight-corrected time is inside this window;
 #              everything else never reaches the digitiser.
 #   digitiser  DDPlanarDigi then applies its own window (UseTimeWindow,

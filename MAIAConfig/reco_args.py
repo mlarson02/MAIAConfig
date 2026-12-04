@@ -23,7 +23,7 @@ def get_reco_args():
         "--materialMapFile",
         help="Material map file",
         type=str,
-        default=os.environ.get("ACTSTRACKING_DATA") + "/k4ActsTracking/data/MAIA_v0_gen3_material_map.json",
+        default=os.environ.get("ACTSTRACKING_DATA") + "/k4ActsTracking/data/MAIA_v0_gen3_material_map.json.zst",
     )
 
     parser.add_argument(
@@ -31,6 +31,13 @@ def get_reco_args():
         help="Run Performance Analysis on Tracking",
         action="store_true",
         default=True
+    )
+
+    parser.add_argument(
+        "--doCaloTruthLinks",
+        help="Link calorimeter hits and Pandora clusters to MCParticles "
+             "(CalohitMCTruthLink, ClusterMCTruthLink)",
+        action="store_true",
     )
 
     parser.add_argument(
@@ -177,6 +184,31 @@ def get_reco_args():
     )
 
     parser.add_argument(
+        "--seedSigmaScattering",
+        help="Multiple-scattering tolerance of the seed finder in sigmas "
+             "(SeedFinding_SigmaScattering); upstream main 2 since MAIAConfig #55, 50 before",
+        type=float,
+        default=2,
+    )
+
+    parser.add_argument(
+        "--seedVarianceScale",
+        help="Factor on the seeding space-point variances, k^2 for a k sigma slope "
+             "compatibility (SeedFinding_SpacePointVarianceScale); upstream main 9, 1 = unscaled",
+        type=float,
+        default=9,
+    )
+
+    parser.add_argument(
+        "--seedConfirmation",
+        help="Upstream main's seed confirmation (_SEED_CONFIRMATION in Tracking/CKF_tracking.py), "
+             "which main runs with --seedMaxPerSpM 0. Off by default: it drops outside-in "
+             "barrel seeds that have no confirming top space point",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+    )
+
+    parser.add_argument(
         "--filterTracksD0",
         help="Maximum |d0| [mm] of SiTracks (FilterTracksAlg MaxD0)",
         type=float,
@@ -196,6 +228,13 @@ def get_reco_args():
              "(independent of the --numThreads Gaudi event-loop setting)",
         type=int,
         default=16,
+    )
+
+    parser.add_argument(
+        "--tracking3D",
+        help="3D tracking: no hit time in the seeding or the CKF, CKF chi2 cut 10",
+        action="store_true",
+        default=False,
     )
 
     # Shared with digi_args.
@@ -257,6 +296,20 @@ def get_reco_args():
              "relative path is used as given",
         type=str,
         default="PandoraSettingsDefault.xml",
+    )
+
+    parser.add_argument(
+        "--pandoraCalibration",
+        help="Opt in to the Pandora theta-energy calibration. Pass 'default' "
+             "to use the tables shipped in the Calibration directory of "
+             "MAIAConfig (override it with MAIA_PANDORA_CALIBRATION_DIR), or a "
+             "comma-separated list of table files; a bare file name is looked "
+             "up in the Calibration directory, an absolute or run-directory "
+             "relative path is used as given. The calibration plugins are "
+             "added at run time to the Pandora settings XML in use (the "
+             "default or --pandoraSettings). Off by default",
+        type=str,
+        default=None,
     )
 
     # CLUE args

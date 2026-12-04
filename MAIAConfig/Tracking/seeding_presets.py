@@ -22,10 +22,15 @@ SEEDING_PRESETS = {
     # so this needs seedZMax >= ~2210 (default 2300).
     "VXDNominal": ["system:1", "system:2", "system:4"],
 
-    # main's seeding (VXD barrel + VXD endcap 1, 3, 5) + VXD endcap 7 + IT disk 0:
+    # pre-#55 main's seeding (VXD barrel + VXD endcap 1, 3, 5) + VXD endcap 7 + IT disk 0:
     # >= 3 seed stations up to |eta| 2.38 (main: 1.93). Still within main's
     # seedZMax 600 / z edges; IT disk 0 reaches r 427, so seedRMax >= 450.
     "VXDMinimal": ["system:1", "system:2,layer:1|3|5|7", "system:4,layer:0"],
+
+    # main's seeding since MAIAConfig #55: VXD barrel 0, 2, 4, 6 + VXD endcap 1, 3, 5, 7
+    # + IT disk 0; barrel 1 and endcap 0, 2, 4, 6 only as mini-doublet partners
+    # (SEEDING_MINI_DOUBLETS). main runs it with seedZMax 600, seedRMax 150.
+    "VXDMiniDoublet": ["system:1,layer:0|2|4|6", "system:2,layer:1|3|5|7", "system:4,layer:0"],
 
     # Barrel only, one subdetector each. Seeds exist only where a track crosses
     # all three barrel layers: OT barrel |eta| < 0.77
@@ -60,6 +65,18 @@ SEEDING_DELTA_R_MAX = {
     # k4ActsTracking default (what MAIA used before 2026-09-12).
     "VXDNominal": 80,
     "VXDMinimal": 80,
+    "VXDMiniDoublet": 80,
+}
+
+# MiniDoublet_Layers per preset ("<seeding sensors>;<partner sensors>"); missing = none.
+SEEDING_MINI_DOUBLETS = {
+    "VXDMiniDoublet": [
+        "system:1,layer:0;system:1,layer:1",
+        "system:2,layer:1;system:2,layer:0",
+        "system:2,layer:3;system:2,layer:2",
+        "system:2,layer:5;system:2,layer:4",
+        "system:2,layer:7;system:2,layer:6",
+    ],
 }
 
 # SeedFinding_zBinEdges per preset; missing = [] = one z bin over ±seedZMax.
@@ -70,6 +87,7 @@ SEEDING_Z_BIN_EDGES = {
     "VXD": ["-599", "-240", "-160", "-100", "-70", "-20", "20", "70", "100", "160", "240", "599"],
     # main's edges; IT disk 0 (z 524) shares the last bin with VXD disks 6/7.
     "VXDMinimal": ["-599", "-240", "-160", "-100", "-70", "-20", "20", "70", "100", "160", "240", "599"],
+    "VXDMiniDoublet": ["-599", "-240", "-160", "-100", "-70", "-20", "20", "70", "100", "160", "240", "599"],
 }
 
 

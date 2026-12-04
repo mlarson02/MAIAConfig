@@ -1,8 +1,19 @@
 from GaudiKernel.Constants import INFO, WARNING, DEBUG
 from Configurables import ActsGeoSvc, CKFTrackingAlg, CKFTrackingFromSeedsAlg, ACTSDuplicateRemoval, FilterTracksAlg, TrackTruthAlg
-from Tracking.seeding_presets import SEEDING_PRESETS, SEEDING_Z_BIN_EDGES, SEEDING_Z_BINS, SEEDING_DELTA_R_MAX
+from Tracking.seeding_presets import SEEDING_PRESETS, SEEDING_Z_BIN_EDGES, SEEDING_Z_BINS, SEEDING_DELTA_R_MAX, SEEDING_MINI_DOUBLETS
 
 import os
+
+# Upstream main's seed confirmation (MAIAConfig #55, there with SpM 0), set with --seedConfirmation.
+_SEED_CONFIRMATION = dict(
+    SeedFilter_SeedConfirmation = True,
+    SeedFilter_CentralSeedConf_ZMin = -18,
+    SeedFilter_CentralSeedConf_ZMax = 18,
+    SeedFilter_CentralSeedConf_NTopForSmallR = 2,
+    SeedFilter_CentralSeedConf_NTopForLargeR = 2,
+    SeedFilter_ForwardSeedConf_RMax = 0,
+    SeedFilter_ForwardSeedConf_NTopForLargeR = 1,
+)
 
 def ActsGeoSvc_cfg(args):
     """Configure the ACTS GeoSvc.
@@ -47,6 +58,13 @@ def CKFTracker_cfg(args,
                     3D tracking: no seeding time cuts and no hit time in the
                     CKF. Both assume beta = 1, which loses slow particles.
 
+      --tracking3D  Upstream's 3D mode: as --no-hitTimeInTracking, plus CKF
+                    chi2 cut 10 instead of 12.
+
+      --seedConfirmation
+                    Upstream main's seed confirmation (_SEED_CONFIRMATION). Off
+                    by default: outside-in barrel seeds have no confirming top SP.
+
       --timeBetaHypothesis
                     Keep 4D tracking for a slow particle instead: hit times are
                     shifted by -|x| (1/beta - 1) / c (TimeBetaHypothesis), so a
@@ -58,7 +76,7 @@ def CKFTracker_cfg(args,
                     smoothing. Ignored without two-way.
     """
     twoWay            = args.twoWayCKF
-    hitTime           = getattr(args, "hitTimeInTracking", True)   # 4D: seed time cuts + CKF hit time
+    hitTime           = getattr(args, "hitTimeInTracking", True) and not args.tracking3D  # 4D: seed time cuts + CKF hit time
     timeBeta          = getattr(args, "timeBetaHypothesis", 1.0)   # beta assumed for the hit times
     propagateBackward = args.ckfDirection == "OutIn"
     if getattr(args, "seedZBins", False):
@@ -74,9 +92,11 @@ def CKFTracker_cfg(args,
     return CKFTrackingAlg(
         "Reconstructor",
         RunCKF = True,
-        CKF_Chi2CutOff = 12,
+        CKF_Chi2CutOff = 10 if args.tracking3D else 12,
         # Hits with chi2CutOff <= local chi2 < chi2CutOffOutlier are kept as outliers; above -> hole.
         CKF_Chi2CutOffOutlier = 25,
+        # CKF branch stopper: terminate fake branches early instead of extending
+        # them through the whole detector.
         UseBranchStopper = True,
         BranchStopper_MaxHoles = 1,
         BranchStopper_MaxOutliers = 1,
@@ -89,7 +109,8 @@ def CKFTracker_cfg(args,
         CKF_NumMeasurementsCutOff = 1,
         SeedFinding_MinPt = args.seedMinPt * 1000,  # GeV -> MeV
         SeedFinding_ImpactMax = args.seedImpactMax,
-        SeedFinding_SigmaScattering = 50,
+        SeedFinding_SigmaScattering = getattr(args, "seedSigmaScattering", 2),
+        SeedFinding_SpacePointVarianceScale = getattr(args, "seedVarianceScale", 9),
         SeedFinding_CollisionRegion = args.seedCollisionRegion,
         SeedFinding_RadLengthPerSeed = 0.1,
         SeedFinding_DoubletTimeCutNSigma = 3 if hitTime else -1,   # <= 0: off
@@ -97,8 +118,15 @@ def CKFTracker_cfg(args,
         SeedFinding_InteractionPointCut = True,
         SeedFilter_CompatSeedWeight = getattr(args, "seedCompatWeight", 0),
         SeedFilter_MaxSeedsPerSpM = getattr(args, "seedMaxPerSpM", 1),
+        **(_SEED_CONFIRMATION if getattr(args, "seedConfirmation", False) else {}),
         InitialTrackError_QOverP = 0.03,
+        InitialTrackError_Pos = 1.0,
+        InitialTrackError_Phi = 0.001745,  # 0.1 deg
+        InitialTrackError_Lambda = 0.001745,  # 0.1 deg
         SeedFinding_zBinEdges = zBinEdges,
+        # Only for presets with mini-doublets (Tracking/seeding_presets.py).
+        **({"MiniDoublet_Layers": SEEDING_MINI_DOUBLETS[args.seeding]}
+           if args.seeding in SEEDING_MINI_DOUBLETS else {}),
         UseHitTimeInCKF = hitTime,
         HitTimeResolutions = {"system:1|2": 0.03, "system:3|4|5|6": 0.06},
         SeedFinding_DeltaRMin = 5,

@@ -1,6 +1,7 @@
 import os
+import glob
 from GaudiKernel.Constants import INFO, WARNING
-from Configurables import OverlayTimingRandomMix
+from Configurables import OverlayTiming
 from TrackerDigi.timing_presets import TIMING_PRESETS
 
 # Tracker sim-hit collections and the subdetector whose integration window
@@ -22,16 +23,14 @@ def _tracker_windows(args):
     windows = TIMING_PRESETS[args.timing]["overlay"]
     return {name: windows[det] for name, det in _TRACKER_COLLECTIONS.items()}
 
-# TODO: the Yoke (muon) calorimeter collections are intentionally omitted for
-# now. DDSimpleMuonDigi resolves its input cellID encoding at initialize(),
-# which is not available for overlay-produced collections, so the muon
-# digitisers read the base Yoke* hits instead. Add YokeBarrelCollection /
-# YokeEndcapCollection back here once that is resolved.
+
 _CALO_WINDOWS = {
     "ECalBarrelCollection": [-0.5, 15.],
     "ECalEndcapCollection": [-0.5, 15.],
     "HCalBarrelCollection": [-0.5, 15.],
     "HCalEndcapCollection": [-0.5, 15.],
+    "YokeBarrelCollection": [-0.5, 15.],
+    "YokeEndcapCollection": [-0.5, 15.],
 }
 
 # Number of incoherent-pair events overlaid per signal event. One pair file
@@ -39,24 +38,22 @@ _CALO_WINDOWS = {
 _IP_NUMBER_BACKGROUND = 1
 
 
-def _as_directories(paths):
+def _expand_files(paths):
     """
-    Map background file paths onto the directories that contain them, keeping
-    the first-seen order and dropping duplicates.
+    Expand background paths into a sorted list of ROOT files: a directory
+    contributes every .root file it contains, a file is kept as is.
 
-    OverlayTimingRandomMix decides once, from the very first entry of
-    BackgroundFileNames, whether the whole property lists files or directories,
-    so the BIB directories and the incoherent-pair files cannot be mixed. The
-    BIB side can only be given as directories, hence the pair files are folded
-    into theirs when both overlays run together. Every .root file in that
-    directory then joins the pool the pair event is drawn from.
+    With RandomMixBackgroundFiles each file of a group is an independent
+    pseudo-event source, and OverlayTiming expects the files themselves (the
+    directory globbing was moved out of the algorithm into the options).
     """
-    directories = []
+    files = []
     for path in paths:
-        directory = path if os.path.isdir(path) else os.path.dirname(os.path.abspath(path))
-        if directory not in directories:
-            directories.append(directory)
-    return directories
+        if os.path.isdir(path):
+            files += sorted(glob.glob(os.path.join(path, "*.root")))
+        else:
+            files.append(path)
+    return files
 
 
 def _background_groups(args):
@@ -67,25 +64,14 @@ def _background_groups(args):
     Each group is overlaid independently, so the BIB muon-decay samples and the
     incoherent pairs simply become separate groups of the same algorithm.
     """
-    ip_paths = list(args.OverlayIPBackgroundFileNames) if args.doOverlayIP else []
-    # Directory mode is forced as soon as the BIB overlay contributes a group.
-    if args.doOverlayFull and ip_paths:
-        ip_paths = _as_directories(ip_paths)
-
     groups, number_background = [], []
     if args.doOverlayFull:
-        groups += [[args.OverlayFullPathToMuPlus], [args.OverlayFullPathToMuMinus]]
+        groups += [_expand_files([args.OverlayFullPathToMuPlus]),
+                   _expand_files([args.OverlayFullPathToMuMinus])]
         number_background += [args.OverlayFullNumberBackground] * 2
     if args.doOverlayIP:
-        if args.doOverlayFull:
-            # One group per directory: the algorithm splits a directory-valued
-            # property one entry per group, so anything else would desynchronise
-            # the groups from NumberBackground.
-            groups += [[path] for path in ip_paths]
-            number_background += [_IP_NUMBER_BACKGROUND] * len(ip_paths)
-        else:
-            groups.append(ip_paths)
-            number_background.append(_IP_NUMBER_BACKGROUND)
+        groups.append(_expand_files(args.OverlayIPBackgroundFileNames))
+        number_background.append(_IP_NUMBER_BACKGROUND)
     return groups, number_background
 
 
@@ -95,12 +81,7 @@ def overlay_cfg(args):
 
     Beam-induced background (--doOverlayFull) and incoherent pairs
     (--doOverlayIP) are overlaid by a single algorithm, as parallel background
-    groups, rather than by two chained ones. Chaining does not work with this
-    algorithm: the second instance would look its background collections up in
-    the pair files under the *output* names of the first ("Overlay..."), which do
-    not exist there, and it would index the signal MCParticle collection with the
-    unset particle references that the first instance leaves on the background
-    calorimeter contributions -- an out-of-bounds read that segfaults.
+    groups.
 
     The overlaid hits are written to the "Overlay*" collections that the
     digitisers pick up via Common.overlay_utils.overlay_input.
@@ -109,11 +90,14 @@ def overlay_cfg(args):
     tracker_windows = _tracker_windows(args)
     calo_windows = _CALO_WINDOWS if args.doOverlayCalo else {}
 
-    return OverlayTimingRandomMix(
+    return OverlayTiming(
         "Overlay",
+        # Draw one background file per overlaid event (one pseudo-event each).
+        RandomMixBackgroundFiles = True,
         BackgroundFileNames = groups,
         NumberBackground = number_background,
         TimeWindows = {**tracker_windows, **calo_windows},
+        KeepAllHitContributions = False,
         BackgroundMCParticleCollectionName = "MCParticles",
         # The background MC particles (millions of them per event) are not kept:
         # the background hits carry their truth momentum instead of a relation.
@@ -123,7 +107,7 @@ def overlay_cfg(args):
         CopyCellIDMetadata = True,
         SimTrackerHits = list(tracker_windows),
         SimCalorimeterHits = list(calo_windows),
-        MCParticles = ["MCParticles"],
+        MCParticles = "MCParticles",
         OutputSimTrackerHits = ["Overlay" + name for name in tracker_windows],
         OutputSimCalorimeterHits = ["Overlay" + name for name in calo_windows],
         OutputCaloHitContributions = [

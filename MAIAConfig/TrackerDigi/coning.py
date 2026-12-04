@@ -1,40 +1,31 @@
 '''-------------------------------------------------------------'''
 '''  Tracker hit cone filtering (BIB cleaning)                   '''
 '''-------------------------------------------------------------'''
-# One FilterConeHits instance per tracker subdetector. Each keeps the digitised
+# One TrackerHitHelixFilter instance per tracker subdetector. Each keeps the digitised
 # hits that lie inside a cone around the trajectory of a signal MC particle,
 # together with the corresponding sim hits and reco-to-sim relations, and writes
-# them to "...Coned" collections. This is the Gaudi-native equivalent of the
-# six FilterConeHits coners in the Marlin steer_reco.py.
+# them to "...Coned" collections. This is the Gaudi-native equivalent (k4Reco
+# BIBUtils, formerly FilterConeHits) of the six coners in the Marlin steer_reco.py.
 from GaudiKernel.Constants import INFO
-from Configurables import FilterConeHits
+from Configurables import TrackerHitHelixFilter
+from Common.tracker_collections import TRACKER_SUBDETECTORS, hit_collection, hit_relation_collection
 
-# (collection prefix used by the digitisers, base sim-hit collection name) for
-# each subdetector. The digitiser output names come from
-# tracking_{vertex,inner,outer}.py: reco hits "<prefix>Hits", relations
-# "<prefix>HitsRelations".
-_TRACKER_SUBDETECTORS = [
-    ("VXDBarrel", "VertexBarrelCollection"),
-    ("VXDEndcap", "VertexEndcapCollection"),
-    ("ITBarrel", "InnerTrackerBarrelCollection"),
-    ("ITEndcap", "InnerTrackerEndcapCollection"),
-    ("OTBarrel", "OuterTrackerBarrelCollection"),
-    ("OTEndcap", "OuterTrackerEndcapCollection"),
-]
+# The digitiser output names, the same for the parametric and the realistic
+# digitisers, come from Common/tracker_collections.py.
 
 
 def _coner_cfg(prefix, sim_collection, cone_status):
     # ConeAroundStatus set only when not the default [1], so builds without
     # the property still run.
     extra = {"ConeAroundStatus": cone_status} if cone_status != [1] else {}
-    return FilterConeHits(
+    return TrackerHitHelixFilter(
         f"{prefix}Coner",
-        MCParticleCollection = ["MCParticles"],
-        TrackerHitInputCollections = [f"{prefix}Hits"],
-        TrackerHitInputRelations = [f"{prefix}HitsRelations"],
-        TrackerHitOutputCollections = [f"{prefix}HitsConed"],
-        TrackerSimHitOutputCollections = [f"{sim_collection}Coned"],
-        TrackerHitOutputRelations = [f"{prefix}HitsRelationsConed"],
+        MCParticleCollection = "MCParticles",
+        TrackerHitInputCollections = hit_collection(prefix),
+        TrackerHitInputRelations = hit_relation_collection(prefix),
+        TrackerHitOutputCollections = hit_collection(prefix) + "Coned",
+        TrackerSimHitOutputCollections = f"{sim_collection}Coned",
+        TrackerHitOutputRelations = hit_relation_collection(prefix) + "Coned",
         Dist3DCut = 30.0,
         DeltaRCut = -1.0,
         FillHistograms = False,
@@ -44,5 +35,5 @@ def _coner_cfg(prefix, sim_collection, cone_status):
 
 
 def tracker_coner_cfgs(args):
-    """Return one FilterConeHits per tracker subdetector."""
-    return [_coner_cfg(prefix, sim, args.coneAroundStatus) for prefix, sim in _TRACKER_SUBDETECTORS]
+    """Return one TrackerHitHelixFilter per tracker subdetector."""
+    return [_coner_cfg(prefix, sim, args.coneAroundStatus) for prefix, sim in TRACKER_SUBDETECTORS]
