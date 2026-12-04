@@ -109,10 +109,7 @@ def CKFTracker_cfg(args,
         AddEndcapCaloState = True,
         DoTwoWayCKF = twoWay,
         SeedDeduplication = args.seedDeduplication,
-        # Set only when not the default 3, so k4Acts builds without the property still run.
-        **({"SeedDeduplication_MinSharedMeasurements": args.seedDedupMinShared}
-           if args.seedDedupMinShared != 3 else {}),
-        # Set only when not 1 (no shift), likewise.
+        # Set only when not 1 (no shift), so k4Acts builds without the property still run.
         **({"TimeBetaHypothesis": timeBeta} if timeBeta != 1.0 else {}),
         # Set only when > 0 (cut on), likewise.
         **({"SeedFinding_DeltaZMax": args.seedDeltaZMax}

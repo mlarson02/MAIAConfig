@@ -98,15 +98,6 @@ def get_reco_args():
     )
 
     parser.add_argument(
-        "--seedDedupMinShared",
-        help="Seed deduplication skips a seed once this many of its 3 hits are on "
-             "an earlier track (SeedDeduplication_MinSharedMeasurements); 3 = all",
-        type=int,
-        choices=[1, 2, 3],
-        default=3,
-    )
-
-    parser.add_argument(
         "--seedZMax",
         help="Maximum |z| [mm] of seed space points (SeedFinding_ZMax); points "
              "beyond it are dropped from seeding. 600 covers the barrels the "
